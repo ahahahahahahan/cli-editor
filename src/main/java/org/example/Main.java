@@ -5,6 +5,7 @@ import org.example.parser.CommandParser;
 import org.example.workspace.Workspace;
 import org.example.editor.EditorFactory;
 import org.example.editor.EditorType;
+import org.example.statistics.Statistics;
 
 import java.util.Scanner;
 
@@ -14,6 +15,7 @@ import java.util.Scanner;
 public class Main {
     private static Workspace workspace;
     private static Logging logging;
+    private static Statistics statistics;
     private static CommandParser parser;
     private static Scanner scanner;
 
@@ -25,13 +27,16 @@ public class Main {
         // 初始化组件
         workspace = new Workspace();
         logging = new Logging();
+        statistics = new Statistics();
         scanner = new Scanner(System.in);
         parser = new CommandParser(workspace, scanner, logging);
+        parser.setStatistics(statistics); // 设置统计模块
         // 启动时选择默认编辑器类型
         selectDefaultEditorType(scanner);
 
-        // 注册日志模块为观察者
+        // 注册观察者
         workspace.addObserver(logging);
+        workspace.addObserver(statistics);
 
         // 恢复工作区状态
         workspace.restoreState();
@@ -88,6 +93,9 @@ public class Main {
         // 保存工作区状态
         workspace.saveState();
 
+        // 停止统计
+        statistics.stopAll();
+
         // 关闭日志
         logging.closeAll();
 
@@ -103,7 +111,7 @@ public class Main {
         EditorType selected;
         if ("xml".equals(choice)) {
             selected = EditorType.XML;
-            System.out.println("已选择 XML 编辑器（当前不支持）。");
+            System.out.println("已选择 XML 编辑器。");
         } else {
             selected = EditorType.TEXT;
             System.out.println("已选择 TXT 文本编辑器。");

@@ -1,1 +1,4 @@
-activeFile=
+activeFile=C:\Users\20370\Desktop\test.txt
+file=C:\Users\20370\Desktop\test.txt
+modified=false
+editorType=TEXT

@@ -7,9 +7,9 @@ import org.example.observer.Observer;
 import java.io.*;
 import java.nio.charset.StandardCharsets;
 import java.text.SimpleDateFormat;
-import java.util.Date;
-import java.util.HashMap;
-import java.util.Map;
+import java.util.*;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * 日志模块：使用观察者模式监听命令、执行事件
@@ -17,6 +17,7 @@ import java.util.Map;
 public class Logging implements Observer {
     private Map<String, Boolean> loggingStatus; // 文件路径 -> 是否启用日志
     private Map<String, PrintWriter> logWriters; // 文件路径 -> 日志写入器
+    private Map<String, Set<String>> excludedCommands; // 文件路径 -> 排除的命令集合
     private SimpleDateFormat dateFormat;
     private String sessionStartTime;
     private boolean sessionStarted;
@@ -24,6 +25,7 @@ public class Logging implements Observer {
     public Logging() {
         this.loggingStatus = new HashMap<>();
         this.logWriters = new HashMap<>();
+        this.excludedCommands = new HashMap<>();
         this.dateFormat = new SimpleDateFormat("yyyyMMdd HH:mm:ss");
         this.sessionStartTime = dateFormat.format(new Date());
         this.sessionStarted = false;
@@ -88,7 +90,7 @@ public class Logging implements Observer {
             return;
         }
 
-        // 处理文件加载事件：检查文件第一行是否是 "# log"
+        // 处理文件加载事件：检查文件第一行是否是 "# log" 或 "# log -e ..."
         if (event.getType() == EventType.FILE_LOADED) {
             try {
                 // 读取文件第一行检查
@@ -101,9 +103,18 @@ public class Logging implements Observer {
                             )
                     )) {
                         String firstLine = reader.readLine();
-                        if (firstLine != null && firstLine.trim().equals("# log")) {
-                            // 自动启用日志
-                            enableLogging(filePath);
+                        if (firstLine != null) {
+                            String trimmed = firstLine.trim();
+                            if (trimmed.equals("# log")) {
+                                // 自动启用日志，无过滤
+                                enableLogging(filePath);
+                                excludedCommands.put(filePath, new HashSet<>());
+                            } else if (trimmed.startsWith("# log")) {
+                                // 解析 "# log -e <cmd> [-e <cmd> ...]" 格式
+                                Set<String> excluded = parseLogConfig(trimmed);
+                                enableLogging(filePath);
+                                excludedCommands.put(filePath, excluded);
+                            }
                         }
                     }
                 }
@@ -120,6 +131,11 @@ public class Logging implements Observer {
 
         // 记录命令执行事件
         if (event.getType() == EventType.COMMAND_EXECUTED && event.getCommand() != null) {
+            // 检查命令是否被过滤
+            if (shouldExcludeCommand(filePath, event.getCommand())) {
+                return;
+            }
+
             PrintWriter writer = logWriters.get(filePath);
             if (writer == null) {
                 return;
@@ -182,5 +198,58 @@ public class Logging implements Observer {
             writer.close();
         }
         logWriters.clear();
+    }
+
+    /**
+     * 解析日志配置行 "# log -e <cmd> [-e <cmd> ...]"
+     */
+    private Set<String> parseLogConfig(String configLine) {
+        Set<String> excluded = new HashSet<>();
+
+        // 匹配 "# log -e <cmd> [-e <cmd> ...]" 格式
+        Pattern pattern = Pattern.compile("# log(?:\\s+-e\\s+(\\S+))+");
+        Matcher matcher = pattern.matcher(configLine);
+
+        if (matcher.matches()) {
+            // 提取所有 -e 后的命令
+            Pattern cmdPattern = Pattern.compile("-e\\s+(\\S+)");
+            Matcher cmdMatcher = cmdPattern.matcher(configLine);
+            while (cmdMatcher.find()) {
+                String cmd = cmdMatcher.group(1);
+                excluded.add(cmd.toLowerCase());
+            }
+        } else if (configLine.equals("# log")) {
+            // 简单的 "# log"，无过滤
+            return excluded;
+        } else {
+            // 格式错误，发出警告但继续
+            System.err.println("警告: 无法解析日志配置: " + configLine);
+        }
+
+        return excluded;
+    }
+
+    /**
+     * 检查命令是否应该被排除
+     */
+    private boolean shouldExcludeCommand(String filePath, org.example.command.Command command) {
+        Set<String> excluded = excludedCommands.get(filePath);
+        if (excluded == null || excluded.isEmpty()) {
+            return false;
+        }
+
+        // 从命令字符串中提取命令名（第一个单词）
+        String commandStr = command.getCommandString();
+        if (commandStr == null || commandStr.isEmpty()) {
+            return false;
+        }
+
+        String[] parts = commandStr.trim().split("\\s+");
+        if (parts.length == 0) {
+            return false;
+        }
+
+        String commandName = parts[0].toLowerCase();
+        return excluded.contains(commandName);
     }
 }

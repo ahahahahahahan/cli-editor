@@ -136,18 +136,22 @@ public class Workspace implements Observable {
         EditorType editorType = EditorFactory.getEditorType(filePath);
         editorTypes.put(filePath, editorType);
 
-        // 仅对文本编辑器支持# log
+        // 对文本编辑器支持# log
         if (editor instanceof TextEditor) {
             if (withLog) {
                 editor.append("# log");
             }
         }
+        // XML编辑器已经初始化了空结构，不需要额外处理
 
         editor.setModified(true);
         editors.put(filePath, editor);
         activeFilePath = filePath;
 
         if (withLog) {
+            notifyObservers(new Event(EventType.FILE_LOADED, null, filePath));
+        } else {
+            // 即使没有withLog，也需要通知观察者（用于统计模块等）
             notifyObservers(new Event(EventType.FILE_LOADED, null, filePath));
         }
     }

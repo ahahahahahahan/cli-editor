@@ -17,19 +17,28 @@ public class CommandParser {
     private Workspace workspace;
     private Scanner scanner;
     private Logging logging;
+    private org.example.statistics.Statistics statistics;
     private List<CommandDispatcher> dispatchers;
 
     public CommandParser(Workspace workspace, Scanner scanner, Logging logging) {
         this.workspace = workspace;
         this.scanner = scanner;
         this.logging = logging;
+        this.statistics = null; // 将在Main中设置
         this.dispatchers = new ArrayList<>();
 
         // 注册文本编辑器命令分发器
         dispatchers.add(new TextCommandDispatcher());
 
         // Lab2扩展：注册XML编辑器命令分发器
-        // dispatchers.add(new XMLCommandDispatcher());
+        dispatchers.add(new XmlCommandDispatcher());
+    }
+
+    /**
+     * 设置统计模块（用于显示编辑时长）
+     */
+    public void setStatistics(org.example.statistics.Statistics statistics) {
+        this.statistics = statistics;
     }
 
     /**
@@ -63,6 +72,12 @@ public class CommandParser {
                     break;
                 case "editor-list":
                     handleEditorList();
+                    break;
+                case "xml-tree":
+                    handleXmlTree(args);
+                    break;
+                case "spell-check":
+                    handleSpellCheck(args);
                     break;
                 case "dir-tree":
                     handleDirTree(args);
@@ -127,12 +142,21 @@ public class CommandParser {
 
     private void handleInit(String args) throws Exception {
         if (args.isEmpty()) {
-            throw new IllegalArgumentException("init命令需要文件路径参数");
+            throw new IllegalArgumentException("init命令需要文件类型参数: init <text|xml> [with-log]");
         }
 
         String[] parts = args.trim().split("\\s+");
-        String filePath = parts[0];
+        String type = parts[0].toLowerCase();
         boolean withLog = args.contains("with-log");
+
+        if (!type.equals("text") && !type.equals("xml")) {
+            throw new IllegalArgumentException("init命令类型必须是text或xml: init <text|xml> [with-log]");
+        }
+
+        // 根据类型生成临时文件路径（实际使用时应该由用户指定）
+        // 这里为了简化，使用临时文件名
+        String extension = type.equals("xml") ? ".xml" : ".txt";
+        String filePath = "untitled" + System.currentTimeMillis() + extension;
 
         workspace.createBuffer(filePath, withLog);
         System.out.println("新缓冲区已创建: " + filePath);
@@ -183,7 +207,14 @@ public class CommandParser {
             String fileName = new File(filePath).getName();
             String prefix = filePath.equals(activeFile) ? "* " : "  ";
             String suffix = workspace.isModified(filePath) ? " [modified]" : "";
-            System.out.println(prefix + fileName + suffix);
+            
+            // 显示编辑时长
+            String duration = "";
+            if (statistics != null) {
+                duration = " (" + statistics.getFormattedDuration(filePath) + ")";
+            }
+            
+            System.out.println(prefix + fileName + suffix + duration);
         }
     }
 
@@ -287,6 +318,72 @@ public class CommandParser {
         }
         String logContent = logging.showLog(filePath);
         System.out.println(logContent);
+    }
+
+    private void handleXmlTree(String args) throws Exception {
+        // xml-tree [file]
+        String filePath = args.trim();
+        if (filePath.isEmpty()) {
+            // 显示当前活动文件
+            EditorType editorType = workspace.getActiveEditorType();
+            if (editorType != EditorType.XML) {
+                throw new IllegalArgumentException("xml-tree命令仅适用于XML文件");
+            }
+            workspace.executeCommand(new org.example.command.xml.XmlTreeCommand());
+        } else {
+            // 显示指定文件
+            org.example.editor.Editor editor = workspace.getEditor(filePath);
+            if (editor == null) {
+                throw new IllegalArgumentException("文件未打开: " + filePath);
+            }
+            if (!(editor instanceof org.example.editor.xml.XmlEditor)) {
+                throw new IllegalArgumentException("文件不是XML文件: " + filePath);
+            }
+            org.example.editor.xml.XmlEditor xmlEditor = (org.example.editor.xml.XmlEditor) editor;
+            System.out.println(xmlEditor.showTree());
+        }
+    }
+
+    private void handleSpellCheck(String args) throws Exception {
+        // spell-check [file]
+        String filePath = args.trim();
+        if (filePath.isEmpty()) {
+            filePath = workspace.getActiveFilePath();
+            if (filePath == null) {
+                throw new IllegalStateException("没有活动文件");
+            }
+        }
+
+        org.example.editor.Editor editor = workspace.getEditor(filePath);
+        if (editor == null) {
+            throw new IllegalArgumentException("文件未打开: " + filePath);
+        }
+
+        // 获取拼写检查器（使用简单实现作为默认）
+        org.example.spellcheck.SpellChecker spellChecker = new org.example.spellcheck.SimpleSpellChecker();
+        
+        // 获取文件内容
+        String content = editor.getContent();
+        
+        // 执行拼写检查
+        java.util.List<org.example.spellcheck.SpellError> errors = spellChecker.check(content);
+
+        // 显示结果
+        if (errors.isEmpty()) {
+            System.out.println("拼写检查结果:\n未发现拼写错误");
+        } else {
+            System.out.println("拼写检查结果:");
+            for (org.example.spellcheck.SpellError error : errors) {
+                String suggestion = error.getSuggestion();
+                if (suggestion.isEmpty()) {
+                    System.out.println(String.format("第%d行，第%d列: \"%s\"", 
+                        error.getLine(), error.getColumn(), error.getWord()));
+                } else {
+                    System.out.println(String.format("第%d行，第%d列: \"%s\" -> 建议: %s", 
+                        error.getLine(), error.getColumn(), error.getWord(), suggestion));
+                }
+            }
+        }
     }
 
 }

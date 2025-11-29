@@ -34,10 +34,7 @@ public class EditorFactory {
                 return new TextEditor(filePath);
 
             case XML:
-                // 将在Lab2实现：返回XMLEditor
-                // return new XMLEditor(filePath);
-                throw new UnsupportedOperationException(
-                        "XML编辑器将在Lab2中实现。当前不支持XML类型。");
+                return new org.example.editor.xml.XmlEditor(filePath);
 
             default:
                 // 目前先默认使用文本编辑器
@@ -57,9 +54,7 @@ public class EditorFactory {
                 return new TextEditor(filePath);
 
             case XML:
-                // Lab2扩展：返回XMLEditor
-                throw new UnsupportedOperationException(
-                        "XML编辑器将在Lab2中实现。当前不支持XML类型。");
+                return new org.example.editor.xml.XmlEditor(filePath);
 
             default:
                 return new TextEditor(filePath);
