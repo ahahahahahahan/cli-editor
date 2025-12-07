@@ -1,0 +1,70 @@
+@startuml 系统架构图
+!theme plain
+
+package "领域层 (Domain Layer)" {
+  
+  package "聚合根" {
+    [LogisticsSystem]
+  }
+  
+  package "实体 (Entities)" {
+    [Package]
+    [Station]
+    [Route]
+    [TransportTask]
+    [DeliveryTask]
+  }
+  
+  package "值对象 (Value Objects)" {
+    [Address]
+    [Contact]
+    [StatusRecord]
+  }
+  
+  package "枚举 (Enums)" {
+    [PackageStatus]
+    [StationType]
+    [TaskStatus]
+  }
+}
+
+package "应用层 (Application Layer)" {
+  [查询服务]
+  [命令处理]
+  [业务编排]
+}
+
+package "接口层 (Interface Layer)" {
+  [命令行界面]
+  [Web API]
+  [移动应用]
+}
+
+package "基础设施层 (Infrastructure)" {
+  [数据持久化]
+  [消息通知]
+  [日志记录]
+}
+
+[接口层] --> [应用层] : 调用
+[应用层] --> [领域层] : 使用
+[领域层] --> [基础设施层] : 依赖
+
+note right of [LogisticsSystem]
+  聚合根负责：
+  - 协调实体交互
+  - 维护一致性
+  - 统一业务接口
+end note
+
+note right of [应用层]
+  当前实现：
+  - demo.py 演示程序
+  
+  可扩展：
+  - RESTful API
+  - GraphQL
+  - gRPC
+end note
+
+@enduml

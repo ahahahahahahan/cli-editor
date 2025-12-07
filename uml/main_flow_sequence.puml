@@ -1,0 +1,62 @@
+@startuml 主流程时序图
+!theme plain
+autonumber
+
+actor 客户
+participant "网点\n(Station)" as Outlet
+participant "物流系统\n(LogisticsSystem)" as System
+participant "包裹\n(Package)" as Package
+participant "中转站\n(Station)" as Transfer
+participant "运输任务\n(TransportTask)" as Transport
+participant "派送任务\n(DeliveryTask)" as Delivery
+actor 收件人
+
+== 1. 寄件与登记 ==
+客户 -> Outlet: 寄送包裹
+Outlet -> System: create_package(sender, receiver, ...)
+System -> Package: 创建包裹对象
+Package -> Package: update_status(REGISTERED)
+System --> Outlet: 返回包裹(tracking_number)
+Outlet --> 客户: 提供运单号
+
+== 2. 路径规划与分拣 ==
+System -> System: plan_route(origin, destination)
+System -> Package: 关联路线
+Outlet -> Package: sort_package()
+Package -> Package: update_status(SORTED)
+
+== 3. 运输调度 ==
+System -> Transport: create_transport_task(route, ...)
+Transport -> Package: add_package()
+Package -> Package: update_status(IN_TRANSIT)
+Transport -> Transport: start_transport()
+
+== 4. 到达中转站 ==
+Transport -> Transfer: 送达包裹
+Transport -> Package: update_status(ARRIVED_AT_TRANSFER)
+Transport -> Transport: complete_transport()
+
+== 5. 中转站二次分拣 ==
+Transfer -> Package: sort_package()
+Package -> Package: update_status(SORTED)
+
+== 6. 继续运输 ==
+System -> Transport: create_transport_task(...)
+Transport -> Package: add_package()
+Package -> Package: update_status(IN_TRANSIT)
+Transport -> Transport: start_transport()
+
+== 7. 到达目的网点 ==
+Transport -> Outlet: 送达包裹
+Package -> Package: update_status(ARRIVED_AT_DESTINATION)
+
+== 8. 派送配送 ==
+System -> Delivery: create_delivery_task(...)
+Delivery -> Package: add_package()
+Package -> Package: update_status(OUT_FOR_DELIVERY)
+Delivery -> 收件人: 配送包裹
+收件人 --> Delivery: 签收确认
+Delivery -> Package: deliver_package(success=True)
+Package -> Package: update_status(DELIVERED)
+
+@enduml

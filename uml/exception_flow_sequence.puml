@@ -1,0 +1,48 @@
+@startuml 异常处理流程
+!theme plain
+autonumber
+
+== 场景1: 分拣异常 ==
+participant "站点" as Station
+participant "包裹" as Package1
+
+Station -> Package1: sort_package()
+Package1 -> Package1: 检查地址信息
+note right: 地址不清晰
+Package1 -> Package1: mark_exception("地址不清晰")
+Package1 -> Package1: update_status(EXCEPTION)
+Station <-- Package1: 返回 None
+
+== 场景2: 路线变更 ==
+participant "运输任务" as Transport
+participant "包裹" as Package2
+
+Transport -> Transport: update_route(new_route, "天气原因")
+loop 每个包裹
+  Transport -> Package2: update_status(IN_TRANSIT, ...)
+  note right: 记录路线变更原因
+end
+
+== 场景3: 派送失败 ==
+participant "派送任务" as Delivery
+participant "包裹" as Package3
+actor 收件人
+
+Delivery -> 收件人: 尝试配送
+收件人 --> Delivery: 不在家
+Delivery -> Delivery: 记录尝试次数 +1
+Delivery -> Package3: mark_exception("收件人不在家")
+Package3 -> Package3: update_status(EXCEPTION)
+
+note over Delivery
+  等待下次派送
+  可查看 delivery_attempts
+end note
+
+== 再次派送 ==
+Delivery -> 收件人: 第二次配送
+收件人 --> Delivery: 签收
+Delivery -> Package3: deliver_package(success=True)
+Package3 -> Package3: update_status(DELIVERED)
+
+@enduml

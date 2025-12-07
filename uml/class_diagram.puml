@@ -1,0 +1,192 @@
+@startuml 快递物流管理系统-类图
+!theme plain
+skinparam classAttributeIconSize 0
+skinparam style strictuml
+
+' 枚举类型
+enum PackageStatus {
+  REGISTERED : 已登记
+  SORTED : 已分拣
+  IN_TRANSIT : 运输中
+  ARRIVED_AT_TRANSFER : 到达中转站
+  ARRIVED_AT_DESTINATION : 到达目的网点
+  OUT_FOR_DELIVERY : 派送中
+  DELIVERED : 已签收
+  EXCEPTION : 异常
+}
+
+enum StationType {
+  OUTLET : 网点
+  TRANSFER_STATION : 中转站
+}
+
+enum TaskStatus {
+  PENDING : 待执行
+  IN_PROGRESS : 执行中
+  COMPLETED : 已完成
+  CANCELLED : 已取消
+}
+
+' 值对象
+class Address <<Value Object>> {
+  - province: str
+  - city: str
+  - district: str
+  - detail: str
+  --
+  + __str__(): str
+}
+
+class Contact <<Value Object>> {
+  - name: str
+  - phone: str
+  - address: Address
+  --
+  + __str__(): str
+}
+
+class StatusRecord <<Value Object>> {
+  - timestamp: datetime
+  - status: PackageStatus
+  - location: str
+  - description: str
+  --
+  + __str__(): str
+}
+
+' 实体
+class Package <<Entity>> {
+  - tracking_number: str
+  - sender: Contact
+  - receiver: Contact
+  - weight: float
+  - dimensions: tuple
+  - current_status: PackageStatus
+  - current_location: str
+  - status_history: List[StatusRecord]
+  - route: Optional[Route]
+  - exception_info: Optional[str]
+  --
+  + update_status(status, location, description): void
+  + mark_exception(reason): void
+  + get_status_history(): List[StatusRecord]
+  + __str__(): str
+}
+
+class Station <<Entity>> {
+  - station_id: str
+  - name: str
+  - station_type: StationType
+  - address: Address
+  - packages: List[Package]
+  - sorting_rules: Dict[str, Station]
+  --
+  + receive_package(package): void
+  + remove_package(tracking_number): Optional[Package]
+  + sort_package(package): Optional[Station]
+  + add_sorting_rule(destination_city, next_station): void
+  + get_packages_count(): int
+  + __str__(): str
+}
+
+class Route <<Entity>> {
+  - route_id: str
+  - start_station: Station
+  - end_station: Station
+  - waypoints: List[Station]
+  - estimated_time: int
+  - is_active: bool
+  --
+  + get_description(): str
+  + deactivate(reason): void
+  + __str__(): str
+}
+
+class TransportTask <<Entity>> {
+  - task_id: str
+  - route: Route
+  - packages: List[Package]
+  - vehicle_id: str
+  - driver_name: str
+  - status: TaskStatus
+  - capacity: int
+  - start_time: Optional[datetime]
+  - end_time: Optional[datetime]
+  --
+  + add_package(package): bool
+  + start_transport(): void
+  + complete_transport(): void
+  + update_route(new_route, reason): void
+  + get_package_count(): int
+  + __str__(): str
+}
+
+class DeliveryTask <<Entity>> {
+  - task_id: str
+  - courier_name: str
+  - delivery_area: str
+  - packages: List[Package]
+  - status: TaskStatus
+  - delivery_attempts: Dict[str, int]
+  --
+  + add_package(package): void
+  + deliver_package(tracking_number, success, note): void
+  + get_package_count(): int
+  + __str__(): str
+}
+
+' 聚合根
+class LogisticsSystem <<Aggregate Root>> {
+  - packages: Dict[str, Package]
+  - stations: Dict[str, Station]
+  - routes: List[Route]
+  - transport_tasks: Dict[str, TransportTask]
+  - delivery_tasks: Dict[str, DeliveryTask]
+  - package_counter: int
+  - task_counter: int
+  --
+  + create_package(sender, receiver, weight, dimensions, origin): Package
+  + register_station(station): void
+  + add_route(route): void
+  + plan_route(origin, destination): Optional[Route]
+  + create_transport_task(route, vehicle_id, driver_name, capacity): TransportTask
+  + create_delivery_task(courier_name, delivery_area): DeliveryTask
+  + query_package(tracking_number): Dict
+  + query_transport_task(task_id): Dict
+  + query_delivery_task(task_id): Dict
+  + get_all_tasks(): List[Dict]
+  + get_courier_tasks(courier_name): List[Dict]
+}
+
+' 关系
+Package "*" --o "1" LogisticsSystem : 管理
+Station "*" --o "1" LogisticsSystem : 管理
+Route "*" --o "1" LogisticsSystem : 管理
+TransportTask "*" --o "1" LogisticsSystem : 管理
+DeliveryTask "*" --o "1" LogisticsSystem : 管理
+
+Package "1" *-- "1" Contact : sender
+Package "1" *-- "1" Contact : receiver
+Package "1" o-- "0..1" Route : 当前路线
+Package "1" *-- "*" StatusRecord : 状态历史
+Package -- PackageStatus : 使用
+
+Contact "1" *-- "1" Address : 地址
+
+Station -- StationType : 类型
+Station "1" *-- "1" Address : 地址
+Station "1" o-- "*" Package : 存储
+Station "1" o-- "*" Station : 分拣规则
+
+Route "1" o-- "1" Station : 起点
+Route "1" o-- "1" Station : 终点
+Route "1" o-- "*" Station : 途经站点
+
+TransportTask "1" o-- "1" Route : 运输路线
+TransportTask "1" o-- "*" Package : 运输包裹
+TransportTask -- TaskStatus : 状态
+
+DeliveryTask "1" o-- "*" Package : 派送包裹
+DeliveryTask -- TaskStatus : 状态
+
+@enduml
