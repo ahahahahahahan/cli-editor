@@ -1,0 +1,988 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>快递物流管理系统</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Microsoft YaHei', Arial, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+        
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+        
+        header {
+            background: white;
+            padding: 20px 30px;
+            border-radius: 10px;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.2);
+            margin-bottom: 30px;
+        }
+        
+        h1 {
+            color: #667eea;
+            font-size: 32px;
+            margin-bottom: 10px;
+        }
+        
+        .subtitle {
+            color: #666;
+            font-size: 14px;
+        }
+        
+        .tabs {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+        }
+        
+        .tab {
+            background: white;
+            padding: 12px 24px;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.3s;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+        }
+        
+        .tab:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 10px rgba(0,0,0,0.2);
+        }
+        
+        .tab.active {
+            background: #667eea;
+            color: white;
+        }
+        
+        .content {
+            background: white;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.2);
+        }
+        
+        .tab-content {
+            display: none;
+        }
+        
+        .tab-content.active {
+            display: block;
+        }
+        
+        .form-group {
+            margin-bottom: 20px;
+        }
+        
+        label {
+            display: block;
+            margin-bottom: 8px;
+            color: #333;
+            font-weight: bold;
+        }
+        
+        input, select, textarea {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            font-size: 14px;
+        }
+        
+        textarea {
+            resize: vertical;
+            min-height: 80px;
+        }
+        
+        .form-row {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+        }
+        
+        button {
+            background: #667eea;
+            color: white;
+            padding: 12px 30px;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 16px;
+            transition: all 0.3s;
+        }
+        
+        button:hover {
+            background: #5568d3;
+            transform: translateY(-2px);
+        }
+        
+        .search-box {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+        
+        .search-box input {
+            flex: 1;
+        }
+        
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 20px;
+        }
+        
+        th, td {
+            padding: 12px;
+            text-align: left;
+            border-bottom: 1px solid #ddd;
+        }
+        
+        th {
+            background: #f5f5f5;
+            font-weight: bold;
+        }
+        
+        tr:hover {
+            background: #f9f9f9;
+        }
+        
+        .status {
+            padding: 4px 12px;
+            border-radius: 12px;
+            font-size: 12px;
+            font-weight: bold;
+        }
+        
+        .status-registered { background: #e3f2fd; color: #1976d2; }
+        .status-sorted { background: #f3e5f5; color: #7b1fa2; }
+        .status-transit { background: #fff3e0; color: #e65100; }
+        .status-arrived { background: #e8f5e9; color: #2e7d32; }
+        .status-delivery { background: #fce4ec; color: #c2185b; }
+        .status-delivered { background: #c8e6c9; color: #1b5e20; }
+        .status-exception { background: #ffebee; color: #c62828; }
+        
+        .card {
+            background: #f9f9f9;
+            padding: 20px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+        }
+        
+        .card h3 {
+            margin-bottom: 15px;
+            color: #667eea;
+        }
+        
+        .timeline {
+            position: relative;
+            padding-left: 30px;
+        }
+        
+        .timeline-item {
+            position: relative;
+            padding-bottom: 20px;
+        }
+        
+        .timeline-item::before {
+            content: '';
+            position: absolute;
+            left: -24px;
+            top: 0;
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            background: #667eea;
+        }
+        
+        .timeline-item::after {
+            content: '';
+            position: absolute;
+            left: -18px;
+            top: 12px;
+            width: 2px;
+            height: calc(100% - 12px);
+            background: #ddd;
+        }
+        
+        .timeline-item:last-child::after {
+            display: none;
+        }
+        
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 20px;
+            margin-top: 20px;
+        }
+        
+        .stat-card {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 20px;
+            border-radius: 10px;
+            text-align: center;
+        }
+        
+        .stat-number {
+            font-size: 36px;
+            font-weight: bold;
+            margin: 10px 0;
+        }
+        
+        .stat-label {
+            font-size: 14px;
+            opacity: 0.9;
+        }
+        
+        .message {
+            padding: 15px;
+            border-radius: 5px;
+            margin-bottom: 20px;
+            display: none;
+        }
+        
+        .message.success {
+            background: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+        }
+        
+        .message.error {
+            background: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+        }
+        
+        .btn-group {
+            display: flex;
+            gap: 10px;
+            margin-top: 20px;
+        }
+        
+        .btn-secondary {
+            background: #6c757d;
+        }
+        
+        .btn-secondary:hover {
+            background: #5a6268;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>🚚 快递物流管理系统</h1>
+            <p class="subtitle">基于 FastAPI 的现代化物流管理平台</p>
+        </header>
+        
+        <div class="tabs">
+            <div class="tab active" onclick="switchTab('dashboard')">📊 控制台</div>
+            <div class="tab" onclick="switchTab('package')">📦 包裹管理</div>
+            <div class="tab" onclick="switchTab('transport')">🚛 运输任务</div>
+            <div class="tab" onclick="switchTab('delivery')">🏃 派送任务</div>
+            <div class="tab" onclick="switchTab('station')">🏢 站点管理</div>
+            <div class="tab" onclick="switchTab('track')">🔍 包裹追踪</div>
+        </div>
+        
+        <div class="content">
+            <!-- 控制台 -->
+            <div id="dashboard" class="tab-content active">
+                <h2>系统概览</h2>
+                <div class="stats-grid" id="statsGrid">
+                    <!-- 统计数据将通过JS加载 -->
+                </div>
+                
+                <div class="card" style="margin-top: 30px;">
+                    <h3>快速链接</h3>
+                    <div class="btn-group">
+                        <button onclick="switchTab('package')">创建包裹</button>
+                        <button onclick="switchTab('transport')">创建运输任务</button>
+                        <button onclick="switchTab('delivery')">创建派送任务</button>
+                        <button onclick="location.href='/docs'" class="btn-secondary">API文档</button>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- 包裹管理 -->
+            <div id="package" class="tab-content">
+                <h2>包裹管理</h2>
+                
+                <div class="card">
+                    <h3>创建新包裹</h3>
+                    <div id="packageMessage" class="message"></div>
+                    
+                    <form id="createPackageForm">
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label>发件人姓名 *</label>
+                                <input type="text" name="sender_name" required>
+                            </div>
+                            <div class="form-group">
+                                <label>发件人电话 *</label>
+                                <input type="tel" name="sender_phone" required>
+                            </div>
+                        </div>
+                        
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label>发件人省份 *</label>
+                                <input type="text" name="sender_province" value="上海市" required>
+                            </div>
+                            <div class="form-group">
+                                <label>发件人城市 *</label>
+                                <input type="text" name="sender_city" value="上海" required>
+                            </div>
+                            <div class="form-group">
+                                <label>发件人区县 *</label>
+                                <input type="text" name="sender_district" value="徐汇区" required>
+                            </div>
+                        </div>
+                        
+                        <div class="form-group">
+                            <label>发件人详细地址 *</label>
+                            <input type="text" name="sender_detail" required>
+                        </div>
+                        
+                        <hr style="margin: 30px 0; border: none; border-top: 2px solid #eee;">
+                        
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label>收件人姓名 *</label>
+                                <input type="text" name="receiver_name" required>
+                            </div>
+                            <div class="form-group">
+                                <label>收件人电话 *</label>
+                                <input type="tel" name="receiver_phone" required>
+                            </div>
+                        </div>
+                        
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label>收件人省份 *</label>
+                                <input type="text" name="receiver_province" value="北京市" required>
+                            </div>
+                            <div class="form-group">
+                                <label>收件人城市 *</label>
+                                <input type="text" name="receiver_city" value="北京" required>
+                            </div>
+                            <div class="form-group">
+                                <label>收件人区县 *</label>
+                                <input type="text" name="receiver_district" value="朝阳区" required>
+                            </div>
+                        </div>
+                        
+                        <div class="form-group">
+                            <label>收件人详细地址 *</label>
+                            <input type="text" name="receiver_detail" required>
+                        </div>
+                        
+                        <hr style="margin: 30px 0; border: none; border-top: 2px solid #eee;">
+                        
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label>包裹重量(kg) *</label>
+                                <input type="number" name="weight" step="0.1" min="0.1" required>
+                            </div>
+                            <div class="form-group">
+                                <label>长度(cm) *</label>
+                                <input type="number" name="length" step="0.1" min="1" required>
+                            </div>
+                            <div class="form-group">
+                                <label>宽度(cm) *</label>
+                                <input type="number" name="width" step="0.1" min="1" required>
+                            </div>
+                            <div class="form-group">
+                                <label>高度(cm) *</label>
+                                <input type="number" name="height" step="0.1" min="1" required>
+                            </div>
+                        </div>
+                        
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label>起始站点 *</label>
+                                <select name="origin_station_id" id="originStation" required>
+                                    <option value="">请选择...</option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label>目的站点 *</label>
+                                <select name="destination_station_id" id="destinationStation" required>
+                                    <option value="">请选择...</option>
+                                </select>
+                            </div>
+                        </div>
+                        
+                        <button type="submit">创建包裹</button>
+                    </form>
+                </div>
+                
+                <div class="card">
+                    <h3>包裹列表</h3>
+                    <div class="search-box">
+                        <select id="packageStatusFilter">
+                            <option value="">全部状态</option>
+                            <option value="已登记">已登记</option>
+                            <option value="已分拣">已分拣</option>
+                            <option value="运输中">运输中</option>
+                            <option value="派送中">派送中</option>
+                            <option value="已签收">已签收</option>
+                            <option value="异常">异常</option>
+                        </select>
+                        <button onclick="loadPackages()">刷新</button>
+                    </div>
+                    <div id="packageList"></div>
+                </div>
+            </div>
+            
+            <!-- 运输任务 -->
+            <div id="transport" class="tab-content">
+                <h2>运输任务管理</h2>
+                
+                <div class="card">
+                    <h3>创建运输任务</h3>
+                    <div id="transportMessage" class="message"></div>
+                    
+                    <form id="createTransportForm">
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label>路线 *</label>
+                                <select name="route_id" id="routeSelect" required>
+                                    <option value="">请选择路线...</option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label>车辆编号 *</label>
+                                <input type="text" name="vehicle_id" placeholder="例: 沪A12345" required>
+                            </div>
+                            <div class="form-group">
+                                <label>司机姓名 *</label>
+                                <input type="text" name="driver_name" required>
+                            </div>
+                        </div>
+                        
+                        <div class="form-group">
+                            <label>包裹运单号 (每行一个) *</label>
+                            <textarea name="tracking_numbers" placeholder="SF0000001000&#10;SF0000001001" required></textarea>
+                        </div>
+                        
+                        <button type="submit">创建运输任务</button>
+                    </form>
+                </div>
+                
+                <div class="card">
+                    <h3>运输任务列表</h3>
+                    <button onclick="loadTransportTasks()">刷新</button>
+                    <div id="transportList"></div>
+                </div>
+            </div>
+            
+            <!-- 派送任务 -->
+            <div id="delivery" class="tab-content">
+                <h2>派送任务管理</h2>
+                
+                <div class="card">
+                    <h3>创建派送任务</h3>
+                    <div id="deliveryMessage" class="message"></div>
+                    
+                    <form id="createDeliveryForm">
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label>派送员姓名 *</label>
+                                <input type="text" name="courier_name" required>
+                            </div>
+                            <div class="form-group">
+                                <label>派送区域 *</label>
+                                <input type="text" name="delivery_area" placeholder="例: 朝阳区望京片区" required>
+                            </div>
+                        </div>
+                        
+                        <div class="form-group">
+                            <label>包裹运单号 (每行一个) *</label>
+                            <textarea name="tracking_numbers" placeholder="SF0000001000&#10;SF0000001001" required></textarea>
+                        </div>
+                        
+                        <button type="submit">创建派送任务</button>
+                    </form>
+                </div>
+                
+                <div class="card">
+                    <h3>派送任务列表</h3>
+                    <button onclick="loadDeliveryTasks()">刷新</button>
+                    <div id="deliveryList"></div>
+                </div>
+            </div>
+            
+            <!-- 站点管理 -->
+            <div id="station" class="tab-content">
+                <h2>站点管理</h2>
+                
+                <div class="card">
+                    <h3>站点列表</h3>
+                    <button onclick="loadStations()">刷新</button>
+                    <div id="stationList"></div>
+                </div>
+            </div>
+            
+            <!-- 包裹追踪 -->
+            <div id="track" class="tab-content">
+                <h2>包裹追踪</h2>
+                
+                <div class="card">
+                    <h3>查询包裹</h3>
+                    <div class="search-box">
+                        <input type="text" id="trackingNumberInput" placeholder="请输入运单号，例: SF0000001000">
+                        <button onclick="trackPackage()">查询</button>
+                    </div>
+                    
+                    <div id="trackResult"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <script>
+        const API_BASE = '';
+        
+        // 切换标签页
+        function switchTab(tabName) {
+            document.querySelectorAll('.tab').forEach(tab => tab.classList.remove('active'));
+            document.querySelectorAll('.tab-content').forEach(content => content.classList.remove('active'));
+            
+            event.target.classList.add('active');
+            document.getElementById(tabName).classList.add('active');
+            
+            // 加载对应数据
+            if (tabName === 'dashboard') loadStats();
+            else if (tabName === 'package') { loadPackages(); loadStationsForSelect(); }
+            else if (tabName === 'transport') { loadTransportTasks(); loadRoutesForSelect(); }
+            else if (tabName === 'delivery') loadDeliveryTasks();
+            else if (tabName === 'station') loadStations();
+        }
+        
+        // 显示消息
+        function showMessage(elementId, message, type = 'success') {
+            const msgEl = document.getElementById(elementId);
+            msgEl.textContent = message;
+            msgEl.className = `message ${type}`;
+            msgEl.style.display = 'block';
+            setTimeout(() => msgEl.style.display = 'none', 5000);
+        }
+        
+        // 加载统计数据
+        async function loadStats() {
+            try {
+                const response = await fetch(`${API_BASE}/api/statistics`);
+                const data = await response.json();
+                
+                const statsGrid = document.getElementById('statsGrid');
+                statsGrid.innerHTML = `
+                    <div class="stat-card">
+                        <div class="stat-label">总包裹数</div>
+                        <div class="stat-number">${data['总包裹数']}</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-label">站点数</div>
+                        <div class="stat-number">${data['站点数']}</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-label">运输任务数</div>
+                        <div class="stat-number">${data['运输任务数']}</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-label">派送任务数</div>
+                        <div class="stat-number">${data['派送任务数']}</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-label">异常包裹数</div>
+                        <div class="stat-number">${data['异常包裹数']}</div>
+                    </div>
+                `;
+            } catch (error) {
+                console.error('加载统计数据失败:', error);
+            }
+        }
+        
+        // 加载站点到选择框
+        async function loadStationsForSelect() {
+            try {
+                const response = await fetch(`${API_BASE}/api/stations`);
+                const data = await response.json();
+                
+                const options = data.stations.map(s => 
+                    `<option value="${s.station_id}">${s.name} (${s.station_type})</option>`
+                ).join('');
+                
+                document.getElementById('originStation').innerHTML = '<option value="">请选择...</option>' + options;
+                document.getElementById('destinationStation').innerHTML = '<option value="">请选择...</option>' + options;
+            } catch (error) {
+                console.error('加载站点失败:', error);
+            }
+        }
+        
+        // 加载路线到选择框
+        async function loadRoutesForSelect() {
+            try {
+                const response = await fetch(`${API_BASE}/api/routes`);
+                const data = await response.json();
+                
+                const options = data.routes.map(r => 
+                    `<option value="${r.route_id}">${r.start_station.name} → ${r.end_station.name}</option>`
+                ).join('');
+                
+                document.getElementById('routeSelect').innerHTML = '<option value="">请选择路线...</option>' + options;
+            } catch (error) {
+                console.error('加载路线失败:', error);
+            }
+        }
+        
+        // 加载包裹列表
+        async function loadPackages() {
+            try {
+                const status = document.getElementById('packageStatusFilter').value;
+                const url = status ? `${API_BASE}/api/packages?status=${status}` : `${API_BASE}/api/packages`;
+                const response = await fetch(url);
+                const data = await response.json();
+                
+                const table = `
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>运单号</th>
+                                <th>状态</th>
+                                <th>当前位置</th>
+                                <th>发件人</th>
+                                <th>收件人</th>
+                                <th>目的地</th>
+                                <th>重量</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            ${data.packages.map(p => `
+                                <tr onclick="trackPackageById('${p.tracking_number}')" style="cursor: pointer;">
+                                    <td>${p.tracking_number}</td>
+                                    <td><span class="status">${p.current_status}</span></td>
+                                    <td>${p.current_location || '-'}</td>
+                                    <td>${p.sender_name}</td>
+                                    <td>${p.receiver_name}</td>
+                                    <td>${p.destination}</td>
+                                    <td>${p.weight}kg</td>
+                                </tr>
+                            `).join('')}
+                        </tbody>
+                    </table>
+                    <p style="margin-top: 10px; color: #666;">总计: ${data.total} 个包裹</p>
+                `;
+                
+                document.getElementById('packageList').innerHTML = table;
+            } catch (error) {
+                console.error('加载包裹列表失败:', error);
+            }
+        }
+        
+        // 创建包裹
+        document.getElementById('createPackageForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const formData = new FormData(e.target);
+            
+            const packageData = {
+                sender: {
+                    name: formData.get('sender_name'),
+                    phone: formData.get('sender_phone'),
+                    address: {
+                        province: formData.get('sender_province'),
+                        city: formData.get('sender_city'),
+                        district: formData.get('sender_district'),
+                        detail: formData.get('sender_detail')
+                    }
+                },
+                receiver: {
+                    name: formData.get('receiver_name'),
+                    phone: formData.get('receiver_phone'),
+                    address: {
+                        province: formData.get('receiver_province'),
+                        city: formData.get('receiver_city'),
+                        district: formData.get('receiver_district'),
+                        detail: formData.get('receiver_detail')
+                    }
+                },
+                weight: parseFloat(formData.get('weight')),
+                length: parseFloat(formData.get('length')),
+                width: parseFloat(formData.get('width')),
+                height: parseFloat(formData.get('height')),
+                origin_station_id: formData.get('origin_station_id'),
+                destination_station_id: formData.get('destination_station_id')
+            };
+            
+            try {
+                const response = await fetch(`${API_BASE}/api/packages`, {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify(packageData)
+                });
+                
+                const result = await response.json();
+                
+                if (response.ok) {
+                    showMessage('packageMessage', `包裹创建成功！运单号: ${result.tracking_number}`, 'success');
+                    e.target.reset();
+                    loadPackages();
+                } else {
+                    showMessage('packageMessage', `创建失败: ${result.detail}`, 'error');
+                }
+            } catch (error) {
+                showMessage('packageMessage', `创建失败: ${error.message}`, 'error');
+            }
+        });
+        
+        // 加载运输任务
+        async function loadTransportTasks() {
+            try {
+                const response = await fetch(`${API_BASE}/api/transport-tasks`);
+                const data = await response.json();
+                
+                const table = `
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>任务ID</th>
+                                <th>状态</th>
+                                <th>路线</th>
+                                <th>司机</th>
+                                <th>车辆</th>
+                                <th>包裹数</th>
+                                <th>创建时间</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            ${data.tasks.map(t => `
+                                <tr>
+                                    <td>${t.task_id}</td>
+                                    <td><span class="status">${t.status}</span></td>
+                                    <td>${t.route}</td>
+                                    <td>${t.driver}</td>
+                                    <td>${t.vehicle}</td>
+                                    <td>${t.package_count}</td>
+                                    <td>${new Date(t.created_at).toLocaleString()}</td>
+                                </tr>
+                            `).join('')}
+                        </tbody>
+                    </table>
+                `;
+                
+                document.getElementById('transportList').innerHTML = table;
+            } catch (error) {
+                console.error('加载运输任务失败:', error);
+            }
+        }
+        
+        // 创建运输任务
+        document.getElementById('createTransportForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const formData = new FormData(e.target);
+            
+            const taskData = {
+                route_id: formData.get('route_id'),
+                vehicle_id: formData.get('vehicle_id'),
+                driver_name: formData.get('driver_name'),
+                package_tracking_numbers: formData.get('tracking_numbers').split('\n').map(s => s.trim()).filter(s => s)
+            };
+            
+            try {
+                const response = await fetch(`${API_BASE}/api/transport-tasks`, {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify(taskData)
+                });
+                
+                const result = await response.json();
+                
+                if (response.ok) {
+                    showMessage('transportMessage', `运输任务创建成功！任务ID: ${result.task_id}`, 'success');
+                    e.target.reset();
+                    loadTransportTasks();
+                } else {
+                    showMessage('transportMessage', `创建失败: ${result.detail}`, 'error');
+                }
+            } catch (error) {
+                showMessage('transportMessage', `创建失败: ${error.message}`, 'error');
+            }
+        });
+        
+        // 加载派送任务
+        async function loadDeliveryTasks() {
+            try {
+                const response = await fetch(`${API_BASE}/api/delivery-tasks`);
+                const data = await response.json();
+                
+                const table = `
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>任务ID</th>
+                                <th>派送员</th>
+                                <th>派送区域</th>
+                                <th>状态</th>
+                                <th>包裹数</th>
+                                <th>创建时间</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            ${data.tasks.map(t => `
+                                <tr>
+                                    <td>${t.task_id}</td>
+                                    <td>${t.courier}</td>
+                                    <td>${t.delivery_area}</td>
+                                    <td><span class="status">${t.status}</span></td>
+                                    <td>${t.package_count}</td>
+                                    <td>${new Date(t.created_at).toLocaleString()}</td>
+                                </tr>
+                            `).join('')}
+                        </tbody>
+                    </table>
+                `;
+                
+                document.getElementById('deliveryList').innerHTML = table;
+            } catch (error) {
+                console.error('加载派送任务失败:', error);
+            }
+        }
+        
+        // 创建派送任务
+        document.getElementById('createDeliveryForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const formData = new FormData(e.target);
+            
+            const taskData = {
+                courier_name: formData.get('courier_name'),
+                delivery_area: formData.get('delivery_area'),
+                package_tracking_numbers: formData.get('tracking_numbers').split('\n').map(s => s.trim()).filter(s => s)
+            };
+            
+            try {
+                const response = await fetch(`${API_BASE}/api/delivery-tasks`, {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify(taskData)
+                });
+                
+                const result = await response.json();
+                
+                if (response.ok) {
+                    showMessage('deliveryMessage', `派送任务创建成功！任务ID: ${result.task_id}`, 'success');
+                    e.target.reset();
+                    loadDeliveryTasks();
+                } else {
+                    showMessage('deliveryMessage', `创建失败: ${result.detail}`, 'error');
+                }
+            } catch (error) {
+                showMessage('deliveryMessage', `创建失败: ${error.message}`, 'error');
+            }
+        });
+        
+        // 加载站点列表
+        async function loadStations() {
+            try {
+                const response = await fetch(`${API_BASE}/api/stations`);
+                const data = await response.json();
+                
+                const table = `
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>站点ID</th>
+                                <th>站点名称</th>
+                                <th>类型</th>
+                                <th>地址</th>
+                                <th>当前包裹数</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            ${data.stations.map(s => `
+                                <tr>
+                                    <td>${s.station_id}</td>
+                                    <td>${s.name}</td>
+                                    <td>${s.station_type}</td>
+                                    <td>${s.address.province}${s.address.city}${s.address.district}</td>
+                                    <td>${s.package_count}</td>
+                                </tr>
+                            `).join('')}
+                        </tbody>
+                    </table>
+                `;
+                
+                document.getElementById('stationList').innerHTML = table;
+            } catch (error) {
+                console.error('加载站点列表失败:', error);
+            }
+        }
+        
+        // 追踪包裹
+        async function trackPackage() {
+            const trackingNumber = document.getElementById('trackingNumberInput').value.trim();
+            if (!trackingNumber) {
+                alert('请输入运单号');
+                return;
+            }
+            
+            try {
+                const response = await fetch(`${API_BASE}/api/packages/${trackingNumber}`);
+                
+                if (!response.ok) {
+                    document.getElementById('trackResult').innerHTML = '<p style="color: red;">包裹不存在</p>';
+                    return;
+                }
+                
+                const data = await response.json();
+                
+                const html = `
+                    <div class="card">
+                        <h3>📦 ${data.tracking_number}</h3>
+                        <p><strong>当前状态:</strong> <span class="status">${data.current_status}</span></p>
+                        <p><strong>当前位置:</strong> ${data.current_location}</p>
+                        <p><strong>收件人:</strong> ${data.receiver}</p>
+                        <p><strong>目的地:</strong> ${data.destination}</p>
+                        ${data.exception_info ? `<p style="color: red;"><strong>异常信息:</strong> ${data.exception_info}</p>` : ''}
+                    </div>
+                    
+                    <div class="card">
+                        <h3>📍 历史轨迹</h3>
+                        <div class="timeline">
+                            ${data.history.map(h => `<div class="timeline-item">${h}</div>`).join('')}
+                        </div>
+                    </div>
+                `;
+                
+                document.getElementById('trackResult').innerHTML = html;
+            } catch (error) {
+                document.getElementById('trackResult').innerHTML = `<p style="color: red;">查询失败: ${error.message}</p>`;
+            }
+        }
+        
+        // 点击包裹行时追踪
+        function trackPackageById(trackingNumber) {
+            document.getElementById('trackingNumberInput').value = trackingNumber;
+            switchTab('track');
+            trackPackage();
+        }
+        
+        // 页面加载时初始化
+        window.addEventListener('load', () => {
+            loadStats();
+        });
+    </script>
+</body>
+</html>
