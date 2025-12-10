@@ -35,6 +35,28 @@ class TaskStatus(Enum):
     CANCELLED = "已取消"
 
 
+class DeliveryExceptionType(Enum):
+    """派送异常类型"""
+    RECIPIENT_NOT_HOME = "收件人不在家"
+    ADDRESS_ERROR = "地址错误"
+    PACKAGE_DAMAGED = "包裹破损"
+    RECIPIENT_REFUSED = "收件人拒收"
+    CONTACT_FAILED = "联系失败"
+    OTHER = "其他"
+
+
+@dataclass
+class DeliveryException:
+    """派送异常记录"""
+    timestamp: datetime
+    exception_type: DeliveryExceptionType
+    description: str
+    handling_method: str = ""  # 处理方式：二次派送、联系客户、退回包裹等
+    
+    def __str__(self):
+        return f"[{self.timestamp.strftime('%Y-%m-%d %H:%M')}] {self.exception_type.value}: {self.description} (处理: {self.handling_method})"
+
+
 @dataclass
 class Address:
     """地址信息"""
@@ -271,17 +293,44 @@ class DeliveryTask:
         self.status = TaskStatus.PENDING
         self.created_at = datetime.now()
         self.delivery_attempts: Dict[str, int] = {}  # 配送尝试次数
+        self.delivery_exceptions: Dict[str, List[DeliveryException]] = {}  # 派送异常记录
+        self.signed_packages: Dict[str, dict] = {}  # 已签收的包裹信息
         
     def add_package(self, package: Package):
         """添加包裹到派送任务"""
         self.packages.append(package)
+        package.current_location = package.destination_station
         package.update_status(PackageStatus.OUT_FOR_DELIVERY,
                             package.destination_station.name,
                             f"派送员: {self.courier_name}")
         self.delivery_attempts[package.tracking_number] = 0
+        self.delivery_exceptions[package.tracking_number] = []
         
-    def deliver_package(self, tracking_number: str, success: bool, note: str = ""):
-        """执行派送"""
+    def record_delivery_exception(self, tracking_number: str, exception_type: DeliveryExceptionType,
+                                 description: str, handling_method: str = "") -> bool:
+        """记录派送异常"""
+        package = next((p for p in self.packages if p.tracking_number == tracking_number), None)
+        if not package:
+            return False
+        
+        exception = DeliveryException(
+            timestamp=datetime.now(),
+            exception_type=exception_type,
+            description=description,
+            handling_method=handling_method
+        )
+        
+        self.delivery_exceptions[tracking_number].append(exception)
+        self.delivery_attempts[tracking_number] += 1
+        
+        # 标记包裹为异常状态
+        package.mark_exception(f"派送异常: {exception_type.value} - {description}")
+        
+        return True
+        
+    def deliver_package(self, tracking_number: str, success: bool, note: str = "",
+                       recipient_name: str = "", recipient_phone: str = ""):
+        """执行派送 - 成功签收"""
         package = next((p for p in self.packages if p.tracking_number == tracking_number), None)
         if not package:
             return False
@@ -289,12 +338,21 @@ class DeliveryTask:
         self.delivery_attempts[tracking_number] += 1
         
         if success:
+            # 记录签收信息
+            self.signed_packages[tracking_number] = {
+                "recipient_name": recipient_name or package.receiver.name,
+                "recipient_phone": recipient_phone or package.receiver.phone,
+                "signed_at": datetime.now().isoformat(),
+                "note": note
+            }
+            
             package.update_status(PackageStatus.DELIVERED,
                                 package.destination_station.name,
-                                f"签收成功 {note}")
+                                f"签收成功 - 签收人: {recipient_name or package.receiver.name} {note}")
             self.packages.remove(package)
             return True
         else:
+            # 派送失败，记录异常
             package.mark_exception(f"派送失败: {note} (第{self.delivery_attempts[tracking_number]}次尝试)")
             return False
             
@@ -317,7 +375,9 @@ class DeliveryTask:
                     "address": str(p.receiver.address),
                     "phone": p.receiver.phone,
                     "status": p.current_status.value,
-                    "attempts": self.delivery_attempts.get(p.tracking_number, 0)
+                    "attempts": self.delivery_attempts.get(p.tracking_number, 0),
+                    "exceptions": [str(e) for e in self.delivery_exceptions.get(p.tracking_number, [])],
+                    "signed_info": self.signed_packages.get(p.tracking_number)
                 }
                 for p in self.packages
             ]

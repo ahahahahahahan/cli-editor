@@ -15,7 +15,8 @@ import os
 
 from domain_model import (
     LogisticsSystem, Station, StationType, Route,
-    Address, Contact, Package, PackageStatus
+    Address, Contact, Package, PackageStatus,
+    DeliveryExceptionType, DeliveryException
 )
 
 # 创建FastAPI应用
@@ -93,6 +94,15 @@ class DeliverPackageRequest(BaseModel):
     """派送包裹请求"""
     success: bool = Field(..., description="是否成功")
     note: str = Field(default="", description="备注")
+    recipient_name: str = Field(default="", description="签收人姓名")
+    recipient_phone: str = Field(default="", description="签收人电话")
+
+
+class RecordDeliveryExceptionRequest(BaseModel):
+    """记录派送异常请求"""
+    exception_type: str = Field(..., description="异常类型")
+    description: str = Field(..., description="异常描述")
+    handling_method: str = Field(default="", description="处理方式")
 
 
 class UpdateRouteRequest(BaseModel):
@@ -672,24 +682,67 @@ async def create_delivery_task(request: CreateDeliveryTaskRequest):
 
 @app.post("/api/delivery-tasks/{task_id}/deliver/{tracking_number}", tags=["派送任务"])
 async def deliver_package(task_id: str, tracking_number: str, request: DeliverPackageRequest):
-    """执行派送"""
+    """执行派送 - 收件人签收"""
     task = logistics_system.delivery_tasks.get(task_id)
     if not task:
         raise HTTPException(status_code=404, detail="派送任务不存在")
     
-    result = task.deliver_package(tracking_number, request.success, request.note)
+    result = task.deliver_package(
+        tracking_number,
+        request.success,
+        request.note,
+        request.recipient_name,
+        request.recipient_phone
+    )
     
-    if not result and not request.success:
+    if result:
+        # 派送成功
+        signed_info = task.signed_packages.get(tracking_number, {})
+        return {
+            "message": "派送成功 - 收件人已签收",
+            "tracking_number": tracking_number,
+            "signed_info": signed_info
+        }
+    elif not request.success:
         # 派送失败但记录成功
         return {
             "message": "派送失败已记录",
             "tracking_number": tracking_number,
             "attempts": task.delivery_attempts.get(tracking_number, 0)
         }
-    elif result:
+    else:
+        raise HTTPException(status_code=404, detail="包裹不在该派送任务中")
+
+
+@app.post("/api/delivery-tasks/{task_id}/exception/{tracking_number}", tags=["派送任务"])
+async def record_delivery_exception(task_id: str, tracking_number: str, request: RecordDeliveryExceptionRequest):
+    """记录派送异常"""
+    task = logistics_system.delivery_tasks.get(task_id)
+    if not task:
+        raise HTTPException(status_code=404, detail="派送任务不存在")
+    
+    # 验证异常类型
+    try:
+        exception_type = DeliveryExceptionType[request.exception_type.upper()]
+    except KeyError:
+        raise HTTPException(status_code=400, detail=f"无效的异常类型: {request.exception_type}")
+    
+    result = task.record_delivery_exception(
+        tracking_number,
+        exception_type,
+        request.description,
+        request.handling_method
+    )
+    
+    if result:
+        package = next((p for p in task.packages if p.tracking_number == tracking_number), None)
         return {
-            "message": "派送成功",
-            "tracking_number": tracking_number
+            "message": "派送异常已记录",
+            "tracking_number": tracking_number,
+            "exception_type": request.exception_type,
+            "handling_method": request.handling_method,
+            "attempts": task.delivery_attempts.get(tracking_number, 0),
+            "package_status": package.current_status.value if package else None
         }
     else:
         raise HTTPException(status_code=404, detail="包裹不在该派送任务中")

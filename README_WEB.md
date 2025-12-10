@@ -45,7 +45,7 @@ pip install -r requirements.txt
 python main.py
 ```
 
-或使用 uvicorn 启动：
+或使用 uvicorn 启动：（Windows下）
 
 ```bash
 uvicorn main:app --reload --host 0.0.0.0 --port 8000

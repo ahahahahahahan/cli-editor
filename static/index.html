@@ -175,6 +175,28 @@
         .status-delivered { background: #c8e6c9; color: #1b5e20; }
         .status-exception { background: #ffebee; color: #c62828; }
         
+        .signature-badge {
+            display: inline-block;
+            background: #4caf50;
+            color: white;
+            padding: 4px 12px;
+            border-radius: 12px;
+            font-size: 12px;
+            font-weight: bold;
+            margin-left: 10px;
+        }
+        
+        .exception-badge {
+            display: inline-block;
+            background: #f44336;
+            color: white;
+            padding: 4px 12px;
+            border-radius: 12px;
+            font-size: 12px;
+            font-weight: bold;
+            margin-left: 10px;
+        }
+        
         .card {
             background: #f9f9f9;
             padding: 20px;
@@ -524,6 +546,15 @@
                     <button onclick="loadDeliveryTasks()">刷新</button>
                     <div id="deliveryList"></div>
                 </div>
+                
+                <div class="card">
+                    <h3>派送任务详情</h3>
+                    <div class="search-box">
+                        <input type="text" id="deliveryTaskIdInput" placeholder="请输入派送任务ID，例: DELIV000001">
+                        <button onclick="loadDeliveryTaskDetail()">查询详情</button>
+                    </div>
+                    <div id="deliveryTaskDetail"></div>
+                </div>
             </div>
             
             <!-- 站点管理 -->
@@ -838,6 +869,7 @@
                                 <th>状态</th>
                                 <th>包裹数</th>
                                 <th>创建时间</th>
+                                <th>操作</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -849,6 +881,7 @@
                                     <td><span class="status">${t.status}</span></td>
                                     <td>${t.package_count}</td>
                                     <td>${new Date(t.created_at).toLocaleString()}</td>
+                                    <td><button onclick="viewDeliveryTaskDetail('${t.task_id}')" style="padding: 6px 12px; font-size: 12px;">详情</button></td>
                                 </tr>
                             `).join('')}
                         </tbody>
@@ -858,6 +891,220 @@
                 document.getElementById('deliveryList').innerHTML = table;
             } catch (error) {
                 console.error('加载派送任务失败:', error);
+            }
+        }
+        
+        // 查看派送任务详情
+        function viewDeliveryTaskDetail(taskId) {
+            document.getElementById('deliveryTaskIdInput').value = taskId;
+            loadDeliveryTaskDetail();
+        }
+        
+        // 加载派送任务详情
+        async function loadDeliveryTaskDetail() {
+            const taskId = document.getElementById('deliveryTaskIdInput').value.trim();
+            if (!taskId) {
+                alert('请输入派送任务ID');
+                return;
+            }
+            
+            try {
+                const response = await fetch(`${API_BASE}/api/delivery-tasks/${taskId}`);
+                
+                if (!response.ok) {
+                    document.getElementById('deliveryTaskDetail').innerHTML = '<p style="color: red;">派送任务不存在</p>';
+                    return;
+                }
+                
+                const data = await response.json();
+                
+                const packagesHtml = data.packages.map(p => `
+                    <div class="card" style="margin-top: 15px; background: #f0f0f0;">
+                        <div style="display: flex; justify-content: space-between; align-items: center;">
+                            <div>
+                                <p><strong>运单号:</strong> ${p.tracking_number}</p>
+                                <p><strong>收件人:</strong> ${p.receiver} (${p.phone})</p>
+                                <p><strong>地址:</strong> ${p.address}</p>
+                                <p><strong>状态:</strong> <span class="status">${p.status}</span></p>
+                                <p><strong>派送尝试:</strong> ${p.attempts} 次</p>
+                                ${p.signed_info ? `
+                                    <p style="color: green;"><strong>✓ 签收信息:</strong></p>
+                                    <p style="margin-left: 20px;">签收人: ${p.signed_info.recipient_name}</p>
+                                    <p style="margin-left: 20px;">签收时间: ${new Date(p.signed_info.signed_at).toLocaleString()}</p>
+                                    ${p.signed_info.note ? `<p style="margin-left: 20px;">备注: ${p.signed_info.note}</p>` : ''}
+                                ` : ''}
+                                ${p.exceptions && p.exceptions.length > 0 ? `
+                                    <p style="color: red;"><strong>⚠ 异常记录:</strong></p>
+                                    ${p.exceptions.map(e => `<p style="margin-left: 20px; font-size: 12px;">${e}</p>`).join('')}
+                                ` : ''}
+                            </div>
+                            <div style="display: flex; flex-direction: column; gap: 10px;">
+                                ${!p.signed_info ? `
+                                    <button onclick="showSignatureForm('${taskId}', '${p.tracking_number}')" style="padding: 8px 16px;">签收</button>
+                                    <button onclick="showExceptionForm('${taskId}', '${p.tracking_number}')" style="padding: 8px 16px;">异常处理</button>
+                                ` : ''}
+                            </div>
+                        </div>
+                    </div>
+                `).join('');
+                
+                const html = `
+                    <div class="card">
+                        <h3>任务信息</h3>
+                        <p><strong>任务ID:</strong> ${data.task_id}</p>
+                        <p><strong>派送员:</strong> ${data.courier}</p>
+                        <p><strong>派送区域:</strong> ${data.delivery_area}</p>
+                        <p><strong>任务状态:</strong> <span class="status">${data.status}</span></p>
+                        <p><strong>包裹数:</strong> ${data.package_count}</p>
+                    </div>
+                    
+                    <div>
+                        <h3 style="margin-top: 20px; margin-bottom: 15px;">📦 包裹详情</h3>
+                        ${packagesHtml}
+                    </div>
+                `;
+                
+                document.getElementById('deliveryTaskDetail').innerHTML = html;
+            } catch (error) {
+                document.getElementById('deliveryTaskDetail').innerHTML = `<p style="color: red;">查询失败: ${error.message}</p>`;
+            }
+        }
+        
+        // 显示签收表单
+        function showSignatureForm(taskId, trackingNumber) {
+            const html = `
+                <div class="card" style="background: #e8f5e9; border: 2px solid #4caf50;">
+                    <h3>📝 收件人签收</h3>
+                    <form id="signatureForm" onsubmit="submitSignature(event, '${taskId}', '${trackingNumber}')">
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label>签收人姓名 *</label>
+                                <input type="text" name="recipient_name" required>
+                            </div>
+                            <div class="form-group">
+                                <label>签收人电话 *</label>
+                                <input type="tel" name="recipient_phone" required>
+                            </div>
+                        </div>
+                        <div class="form-group">
+                            <label>签收备注</label>
+                            <textarea name="note" placeholder="例: 包裹状态良好"></textarea>
+                        </div>
+                        <div class="btn-group">
+                            <button type="submit">确认签收</button>
+                            <button type="button" onclick="loadDeliveryTaskDetail()" class="btn-secondary">取消</button>
+                        </div>
+                    </form>
+                </div>
+            `;
+            
+            document.getElementById('deliveryTaskDetail').insertAdjacentHTML('beforeend', html);
+        }
+        
+        // 提交签收
+        async function submitSignature(event, taskId, trackingNumber) {
+            event.preventDefault();
+            const formData = new FormData(event.target);
+            
+            const signatureData = {
+                success: true,
+                recipient_name: formData.get('recipient_name'),
+                recipient_phone: formData.get('recipient_phone'),
+                note: formData.get('note')
+            };
+            
+            try {
+                const response = await fetch(`${API_BASE}/api/delivery-tasks/${taskId}/deliver/${trackingNumber}`, {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify(signatureData)
+                });
+                
+                const result = await response.json();
+                
+                if (response.ok) {
+                    alert(`✓ 签收成功！签收人: ${signatureData.recipient_name}`);
+                    loadDeliveryTaskDetail();
+                } else {
+                    alert(`签收失败: ${result.detail}`);
+                }
+            } catch (error) {
+                alert(`签收失败: ${error.message}`);
+            }
+        }
+        
+        // 显示异常处理表单
+        function showExceptionForm(taskId, trackingNumber) {
+            const html = `
+                <div class="card" style="background: #ffebee; border: 2px solid #f44336;">
+                    <h3>⚠️ 派送异常处理</h3>
+                    <form id="exceptionForm" onsubmit="submitException(event, '${taskId}', '${trackingNumber}')">
+                        <div class="form-group">
+                            <label>异常类型 *</label>
+                            <select name="exception_type" required>
+                                <option value="">请选择异常类型...</option>
+                                <option value="RECIPIENT_NOT_HOME">收件人不在家</option>
+                                <option value="ADDRESS_ERROR">地址错误</option>
+                                <option value="PACKAGE_DAMAGED">包裹破损</option>
+                                <option value="RECIPIENT_REFUSED">收件人拒收</option>
+                                <option value="CONTACT_FAILED">联系失败</option>
+                                <option value="OTHER">其他</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label>异常描述 *</label>
+                            <textarea name="description" placeholder="详细描述异常情况" required></textarea>
+                        </div>
+                        <div class="form-group">
+                            <label>处理方式 *</label>
+                            <select name="handling_method" required>
+                                <option value="">请选择处理方式...</option>
+                                <option value="二次派送">二次派送</option>
+                                <option value="联系客户">联系客户</option>
+                                <option value="退回包裹">退回包裹</option>
+                                <option value="等待客户">等待客户</option>
+                                <option value="其他">其他</option>
+                            </select>
+                        </div>
+                        <div class="btn-group">
+                            <button type="submit">提交异常</button>
+                            <button type="button" onclick="loadDeliveryTaskDetail()" class="btn-secondary">取消</button>
+                        </div>
+                    </form>
+                </div>
+            `;
+            
+            document.getElementById('deliveryTaskDetail').insertAdjacentHTML('beforeend', html);
+        }
+        
+        // 提交异常
+        async function submitException(event, taskId, trackingNumber) {
+            event.preventDefault();
+            const formData = new FormData(event.target);
+            
+            const exceptionData = {
+                exception_type: formData.get('exception_type'),
+                description: formData.get('description'),
+                handling_method: formData.get('handling_method')
+            };
+            
+            try {
+                const response = await fetch(`${API_BASE}/api/delivery-tasks/${taskId}/exception/${trackingNumber}`, {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify(exceptionData)
+                });
+                
+                const result = await response.json();
+                
+                if (response.ok) {
+                    alert(`✓ 异常已记录！处理方式: ${exceptionData.handling_method}`);
+                    loadDeliveryTaskDetail();
+                } else {
+                    alert(`记录失败: ${result.detail}`);
+                }
+            } catch (error) {
+                alert(`记录失败: ${error.message}`);
             }
         }
         
